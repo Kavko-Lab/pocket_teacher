@@ -1,9 +1,14 @@
 import os
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+
+# load enviroment variables from .env file
+load_dotenv()
+
 # Путь к базе данных (создаст файл pocket_teach.db в корне проекта)
-DB_PATH = os.getenv("DATABASE_URL", "sqlite:///pocket_teach.db")
+DB_PATH = os.getenv("DATABASE_URL")
 
 # Создаем движок SQLAlchemy (вот эта переменная и нужна!)
 engine = create_engine(DB_PATH, echo=True, connect_args={"check_same_thread": False})

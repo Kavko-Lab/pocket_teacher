@@ -8,7 +8,7 @@ def test_create_user_and_knowledge():
     """test the creation of a user and a knowledge item in the database"""
     db = SessionLocal()
     try:
-        # Create a new uniaue user
+        # Create a new unique user
         unique_telegram_id = 999888777
 
         # clear if a user with this telegram_id alreadt exists
