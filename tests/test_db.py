@@ -22,6 +22,12 @@ def test_create_user_and_knowledge():
         db.commit()
         db.refresh(user)
 
+        # create a knowledge item for the user
+        item = KnowledgeItem(
+            user_id=user.id_user,
+            title="Test Knowledge_Item",
+        )
+
         # verify that the user has been cuccessfully created
         assert user.id_user is not None
         assert user.username == "pytest_user"
@@ -29,17 +35,23 @@ def test_create_user_and_knowledge():
         # add a knowledge item for the user
         item = KnowledgeItem(
             user_id=user.id_user,
-            title="Test Knowledge_Item",
-        content="This is a test knowledge item."
-        )        
+            title="Основы Python",
+            content="Python — это высокоуровневый язык программирования общего назначения."
+        )   
+
         db.add(item)
         db.commit()
         db.refresh(item)
 
         # verify that the knowledge item has been successfully created
         assert item.id_knowlenge_item is not None
-        assert item.title == "Test Knowledge_Item"
-        assert item.content == "This is a test knowledge item."
+        assert item.title == "Основы Python"
+        assert item.content == "Python — это высокоуровневый язык программирования общего назначения."
 
+        # verify the relationship between user and knowledge item
+        saved_user = db.query(User).filter(User.id_user == user.id_user).first()
+        title = [ki.title for ki in saved_user.knowledge_items]
+        assert "Основы Python" in title
+        
     finally:
         db.close()

@@ -1,20 +1,96 @@
 from aiogram import Router
 from aiogram.types import Message
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
+from aiogram.fsm.context import FSMContext
+
+from src.database.connection import SessionLocal
+from src.database.models import User, KnowledgeItem
+
+from src.bot.states import AddKnowledgeStates
 
 
 router = Router()
 
+# 1. Commnd /start
 @router.message(CommandStart())
 async def smd_start(message: Message):
     """Handler for the /start command"""
-    user_telegram_id = message.from_user.id
+    telegram_id = message.from_user.id
     username = message.from_user.username or message.from_user.first_name
 
+    # Open a new session for database operations
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.telegram_id == telegram_id).first()
+
+        if not user:
+            # Create a new user if not found
+            user = User(telegram_id=telegram_id, username=username)
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            registration_status = "Ты успешно зарегистрирован в базе данных! 🎉"
+        else:
+            registration_status = "Рад снова видеть тебя! Ты уже есть в моей базе. 📚"
+
+    except Exception as e:
+        db.rollback()
+        registration_status = "Произошла ошибка при регистрации в базе данных."
+        print(f"DB Error: {e}")
+    finally:
+        db.close()
 
     await message.answer(
         f"Привет, {username}!🎓\n"
         f"Я твой AI-наставник и помощник в изучении новых знаний. \n"
         f"Я могу помочь тебе организовать и структурировать информацию, которую ты хочешь изучить. \n"
-        f"А также проводить квизы для проверки знаний."
+        f"А также проводить квизы для проверки знаний. \n"
+        f"Введи комманду /add чтобы добавить новую тему для изучения ..."
     )
+
+
+# 2. Command /add - 
+@router.message(Command("add")) 
+async def cmd_add(message: Message, state: FSMContext):
+    """Handler for the /add command"""
+    await message.answer("📚 Давай добавим новый конспект.\n\nВведи **заголовок** для твоего материала:")
+    await state.set_state(AddKnowledgeStates.waiting_for_title)
+
+# 3. We receive the headers  
+@router.message(AddKnowledgeStates.waiting_for_title)
+async def process_title(message: Message, state: FSMContext):
+    """Handler we receive heders and proceed to wait for the text"""
+    await state.update_data(title=message.text)
+    await message.answer("Отлично! Теперь отправь **текст** конспекта или статьи:")
+    await state.set_state(AddKnowledgeStates.waiting_for_content)
+
+# 4. We receive the content
+async def process_content(message: Message, state: FSMContext):
+    """We receive the content and save bd"""
+    content = message.text
+    user_data = await state.get_data()
+    title = user_data.get("title")
+
+    telegram_id = message.from_user.id
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.telegram_id == telegram_id).first()
+        if user:
+            item = KnowledgeItem(
+                user_id=user.id_user,
+                title=title,
+                content=content
+            )
+            db.add(item)
+            db.commit()
+            await message.answer(f"✅ Конспект **«{title}»** успешно сохранен в базе данных!")
+        else:
+            await message.answer("❌ Ошибка: пользователь не найден в базе. Попробуй отправить /start.")
+    except Exception as e:
+        db.rollback()
+        await message.answer("⚠️ Произошла ошибка при сохранении конспекта в базу.")
+        print(f"DB Error: {e}")
+    finally:
+        db.close()
+        await state.clear()
