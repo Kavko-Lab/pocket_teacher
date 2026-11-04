@@ -48,7 +48,6 @@ async def smd_start(message: Message):
         f"Введи комманду /add чтобы добавить новую тему для изучения ..."
     )
 
-
 # 2. Command /add - 
 @router.message(Command("add")) 
 async def cmd_add(message: Message, state: FSMContext):
@@ -65,6 +64,7 @@ async def process_title(message: Message, state: FSMContext):
     await state.set_state(AddKnowledgeStates.waiting_for_content)
 
 # 4. We receive the content
+@router.message(AddKnowledgeStates.waiting_for_content)
 async def process_content(message: Message, state: FSMContext):
     """We receive the content and save bd"""
     content = message.text
@@ -76,6 +76,7 @@ async def process_content(message: Message, state: FSMContext):
     db = SessionLocal()
     try:
         user = db.query(User).filter(User.telegram_id == telegram_id).first()
+        print(f"{user.telegram_id = } +++ {telegram_id = } !!!!!!!!!!!!!!!!!!!!")
         if user:
             item = KnowledgeItem(
                 user_id=user.id_user,
@@ -94,3 +95,30 @@ async def process_content(message: Message, state: FSMContext):
     finally:
         db.close()
         await state.clear()
+
+# 5. Command /list
+@router.message(Command("list"))
+async def cmd_list(message: Message):
+    """display a list of the titles of saved notes"""
+    telegram_id = message.from_user.id
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.telegram_id == telegram_id).first()
+
+        if not user or not user.knowledge_items:
+            await message.answer("📭 У тебя пока нет сохраненных конспектов. Используй /add, чтобы добавить первый!")
+            return
+
+        response_text = "📚 **Твои сохраненные конспекты:**\n\n"
+        for idx, item in enumerate(user.knowledge_items, 1):
+            response_text += f"{idx}. **{item.title}**\n"
+
+        await message.answer(response_text)
+
+    except Exception as e:
+        db.rollback()
+        await message.answer("⚠️ Произошла ошибка при загрузке списка конспектов.")
+        print(f"DB Error: {e}")
+    finally:
+        db.close()
