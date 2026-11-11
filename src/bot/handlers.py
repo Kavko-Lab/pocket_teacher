@@ -8,6 +8,8 @@ from src.database.models import User, KnowledgeItem
 
 from src.bot.states import AddKnowledgeStates
 
+from src.services.llm import ask_ai_mentor
+
 
 router = Router()
 
@@ -117,8 +119,36 @@ async def cmd_list(message: Message):
         await message.answer(response_text)
 
     except Exception as e:
-        db.rollback()
-        await message.answer("⚠️ Произошла ошибка при загрузке списка конспектов.")
-        print(f"DB Error: {e}")
+        print(f"Chat Error: {e}")
+        await message.answer("⚠️ Произошла ошибка при обработке твоего сообщения.")
+
+
+# 6. Умный чат с AI-наставником (ловит все текстовые сообщения вне состояний)
+@router.message()
+async def smart_chat_handler(message: Message, state: FSMContext):
+    """Обработчик обычных сообщений для общения с AI-наставником на базе конспектов"""
+    telegram_id = message.from_user.id
+    user_question = message.text
+
+    db = SessionLocal()
+    try:
+        # Находим пользователя и подтягиваем его конспекты
+        user = db.query(User).filter(User.telegram_id == telegram_id).first()
+        
+        context_notes = []
+        if user and user.knowledge_items:
+            # Собираем текст всех конспектов пользователя
+            context_notes = [f"Заголовок: {item.title}\nСодержание: {item.content}" for item in user.knowledge_items]
+
+        # Отправляем запрос в LLM
+        await message.bot.send_chat_action(chat_id=message.chat.id, action="typing") # Показываем статус «печатает...»
+        ai_response = await ask_ai_mentor(user_question, context_notes)
+
+        await message.answer(ai_response)
+
+    except Exception as e:
+        print(f"Chat Error: {e}")
+        await message.answer("⚠️ Произошла ошибка при обработке твоего сообщения.")
     finally:
         db.close()
+
