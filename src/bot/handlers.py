@@ -50,12 +50,14 @@ async def smd_start(message: Message):
         f"Введи комманду /add чтобы добавить новую тему для изучения ..."
     )
 
+
 # 2. Command /add - 
 @router.message(Command("add")) 
 async def cmd_add(message: Message, state: FSMContext):
     """Handler for the /add command"""
     await message.answer("📚 Давай добавим новый конспект.\n\nВведи **заголовок** для твоего материала:")
     await state.set_state(AddKnowledgeStates.waiting_for_title)
+
 
 # 3. We receive the headers  
 @router.message(AddKnowledgeStates.waiting_for_title)
@@ -64,6 +66,7 @@ async def process_title(message: Message, state: FSMContext):
     await state.update_data(title=message.text)
     await message.answer("Отлично! Теперь отправь **текст** конспекта или статьи:")
     await state.set_state(AddKnowledgeStates.waiting_for_content)
+
 
 # 4. We receive the content
 @router.message(AddKnowledgeStates.waiting_for_content)

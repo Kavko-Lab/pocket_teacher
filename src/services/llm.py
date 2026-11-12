@@ -1,5 +1,5 @@
 import os
-
+import httpx
 from openai import AsyncOpenAI
 from dotenv import load_dotenv
 
@@ -8,8 +8,9 @@ load_dotenv()
 
 # init client OpenAI Ollama
 client = AsyncOpenAI(
-    base_url="http://localhost:11434/v1",
-    api_key="ollama"  # Ollama не требует реального ключа, но клиент требует строку
+    base_url="http://127.0.0.1:11434/v1",
+    api_key="ollama",
+    http_client=httpx.AsyncClient(trust_env=False)
 )
 
 async def ask_ai_mentor(user_question: str, context_notes: list[str]) -> str:
